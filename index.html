@@ -147,6 +147,11 @@
   </div>
 
   <script>
+    // Supabase client (the publishable key is safe to expose in the browser)
+    const SUPABASE_URL = 'https://winsldvekvkzfpmkuhwy.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_48osl91ltLK-L-uD5uJlXg_MUKkAmqF';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     const STORAGE_KEY = 'rentledger_state_v1';
 
     const DEFAULT_STATE = {
