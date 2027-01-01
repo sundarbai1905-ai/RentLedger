@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RentLedger — Landlord & Tenant Payment Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .tab-active { background: #0f172a; color: #fff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center">
+          <i data-lucide="building-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">RentLedger</h1>
+          <p class="text-xs text-slate-500">Smart rent, bills & payment tracker</p>
+        </div>
+      </div>
+
+      <!-- Mode Toggle -->
+      <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-5 text-sm font-semibold">
+        <button onclick="setAuthMode('login')" id="btn-mode-login" class="py-2 rounded-lg bg-white shadow-sm text-slate-900">Login</button>
+        <button onclick="setAuthMode('register')" id="btn-mode-register" class="py-2 rounded-lg text-slate-500">Register</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Email *</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password *</label>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+        </div>
+
+        <div id="register-fields" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number *</label>
+            <input id="auth-mobile" type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">I am registering as *</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center justify-center gap-2 p-2.5 border rounded-xl cursor-pointer text-sm font-medium has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700">
+                <input type="radio" name="role" value="landlord" class="hidden" checked />
+                <i data-lucide="key-round" class="w-4 h-4"></i> Landlord
+              </label>
+              <label class="flex items-center justify-center gap-2 p-2.5 border rounded-xl cursor-pointer text-sm font-medium has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700">
+                <input type="radio" name="role" value="tenant" class="hidden" />
+                <i data-lucide="user" class="w-4 h-4"></i> Tenant
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+            <input id="auth-name" type="text" placeholder="Enter full name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Address *</label>
+            <textarea id="auth-address" rows="2" placeholder="Full residential / property address" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alternate Mobile Number *</label>
+            <input id="auth-alt-mobile" type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit alternate number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+          </div>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+          Login
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-extrabold text-slate-900 text-lg tracking-tight">RentLedger</span>
+            <span id="role-badge" class="ml-2 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="text-right hidden md:block">
+            <div id="user-name" class="text-xs font-bold text-slate-900"></div>
+            <div id="user-mobile" class="text-[11px] text-slate-500"></div>
+          </div>
+          <button onclick="logout()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-600" title="Logout">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6" id="kpi-strip"></div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex gap-2 overflow-x-auto pb-2 mb-6 no-scrollbar" id="nav-tabs"></div>
+
+      <!-- Dynamic Tab Content -->
+      <div id="tab-content" class="space-y-6"></div>
+    </main>
+  </div>
+
+  <!-- Image Preview Modal -->
+  <div id="img-modal" onclick="closeImgModal()" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-2 max-w-lg w-full" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center px-2 pb-2">
+        <span class="text-xs font-bold text-slate-700" id="img-modal-title">Attachment Preview</span>
+        <button onclick="closeImgModal()" class="p-1 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <img id="img-modal-src" src="" class="w-full max-h-[75vh] object-contain rounded-xl bg-slate-100" />
+    </div>
+  </div>
+
+  <script>
+    // Supabase client (the publishable key is safe to expose in the browser)
+    const SUPABASE_URL = 'https://winsldvekvkzfpmkuhwy.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_48osl91ltLK-L-uD5uJlXg_MUKkAmqF';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const BUCKET = 'rentledger-uploads';
+
+    function emptyState() {
+      return {
+        currentUser: null,
+        lease: { property: '', monthlyRent: 0, depositPaid: 0, startDate: '', dueDay: 5, electricityRate: 0 },
+        payments: [], electricity: [], maintenance: [], misc: [],
+        bankDetails: { upiId: '', bankName: '', accountName: '', accountNumber: '', ifsc: '', qrImage: '' }
+      };
+    }
+
+    let state = emptyState();
+    let activeTab = 'lease';
+    let authMode = 'login';
+
+    // Records come from other users, so make them safe to place in the page's HTML.
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+    const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u.replace(/'/g, '%27').replace(/\\/g, '%5C')) : '';
+
+    // Database columns -> fields used by the screens
+    const fromDb = {
+      lease: r => ({ id: r.id, property: esc(r.property), monthlyRent: Number(r.monthly_rent), depositPaid: Number(r.deposit_paid), startDate: esc(r.start_date), dueDay: Number(r.due_day), electricityRate: Number(r.electricity_rate) }),
+      payment: r => ({ id: r.id, date: esc(r.payment_date), category: esc(r.category), mode: esc(r.mode), amount: Number(r.amount), notes: esc(r.notes), submittedBy: esc(r.submitted_by), status: esc(r.status), screenshot: safeUrl(r.screenshot_url) }),
+      electricity: r => ({ id: r.id, month: esc(r.billing_month), units: Number(r.units), rate: Number(r.rate), amount: Number(r.amount), status: esc(r.status), photo: safeUrl(r.photo_url) }),
+      maintenance: r => ({ id: r.id, title: esc(r.title), amount: Number(r.amount), dueDate: esc(r.due_date), status: esc(r.status) }),
+      misc: r => ({ id: r.id, date: esc(r.entry_date), title: esc(r.title), amount: Number(r.amount), submittedBy: esc(r.submitted_by), status: esc(r.status), screenshot: safeUrl(r.screenshot_url) }),
+      bank: r => ({ id: r.id, upiId: esc(r.upi_id), bankName: esc(r.bank_name), accountName: esc(r.account_name), accountNumber: esc(r.account_number), ifsc: esc(r.ifsc), qrImage: safeUrl(r.qr_image_url), upiLink: `upi://pay?pa=${encodeURIComponent(r.upi_id || '')}&pn=${encodeURIComponent(r.account_name || '')}&cu=INR`.replace(/'/g, '%27') })
+    };
+
+    async function syncFromSupabase() {
+      const results = await Promise.all([
+        sb.from('leases').select('*').limit(1).maybeSingle(),
+        sb.from('payments').select('*').order('created_at', { ascending: false }),
+        sb.from('electricity_readings').select('*').order('created_at', { ascending: false }),
+        sb.from('maintenance_items').select('*').order('due_date', { ascending: true }),
+        sb.from('misc_payments').select('*').order('created_at', { ascending: false }),
+        sb.from('bank_details').select('*').limit(1).maybeSingle()
+      ]);
+      const [lease, payments, elec, maint, misc, bank] = results;
+      if (lease.data) state.lease = fromDb.lease(lease.data);
+      if (payments.data) state.payments = payments.data.map(fromDb.payment);
+      if (elec.data) state.electricity = elec.data.map(fromDb.electricity);
+      if (maint.data) state.maintenance = maint.data.map(fromDb.maintenance);
+      if (misc.data) state.misc = misc.data.map(fromDb.misc);
+      if (bank.data) state.bankDetails = fromDb.bank(bank.data);
+      renderApp();
+      const failed = results.find(r => r.error);
+      if (failed) showToast('Could not load some data: ' + failed.error.message);
+      return !failed;
+    }
+
+    // Returns '' when no file was chosen and null when the upload failed.
+    async function uploadFile(file, folder = 'proofs') {
+      if (!file) return '';
+      const path = `${folder}/${Date.now()}_${file.name.replace(/[^\w.-]/g, '_')}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, file);
+      if (error) { showToast('Upload failed: ' + error.message); return null; }
+      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    // Runs a save, then reloads. Updates use .select(), so an empty result means nothing was changed.
+    async function save(query, message) {
+      const { data, error } = await query;
+      if (error) { showToast('Could not save: ' + error.message); return; }
+      if (Array.isArray(data) && !data.length) { showToast('Not saved: your account cannot change this record.'); return; }
+      if (await syncFromSupabase()) showToast(message);
+    }
+
+    const updateRow = (table, id, values) => sb.from(table).update(values).eq('id', id).select('id');
+
+    // Blocks repeat clicks while a form is being saved.
+    async function submitForm(e, work) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button:not([type="button"])');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try { await work(new FormData(e.target)); }
+      catch (err) { showToast('Something went wrong: ' + err.message); }
+      finally { btn.disabled = false; }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function formatINR(n) {
+      return '₹' + Number(n || 0).toLocaleString('en-IN');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('register-fields').classList.toggle('hidden', !isReg);
+      document.getElementById('auth-submit-btn').textContent = isReg ? 'Create Account' : 'Login';
+      document.getElementById('btn-mode-login').className = isReg ? 'py-2 rounded-lg text-slate-500' : 'py-2 rounded-lg bg-white shadow-sm text-slate-900';
+      document.getElementById('btn-mode-register').className = isReg ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-500';
+    }
+
+    function handleAuth(e) {
+      return submitForm(e, async () => {
+        const val = id => document.getElementById(id).value.trim();
+        const email = val('auth-email');
+        const password = document.getElementById('auth-password').value;
+        if (authMode === 'login') {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return showToast(error.message);
+          return enterApp(data.user);
+        }
+        const profile = {
+          role: document.querySelector('input[name="role"]:checked').value,
+          full_name: val('auth-name'),
+          mobile: val('auth-mobile'),
+          alt_mobile: val('auth-alt-mobile'),
+          address: val('auth-address')
+        };
+        if (Object.values(profile).some(v => !v)) return showToast('All fields are mandatory.');
+        const { data, error } = await sb.auth.signUp({
+          email, password,
+          options: { data: profile, emailRedirectTo: location.origin }
+        });
+        if (error) return showToast(error.message);
+        if (data.session) return enterApp(data.user);
+        setAuthMode('login');
+        showToast('Check your email to confirm your account, then log in.');
+      });
+    }
+
+    async function enterApp(user) {
+      let { data: profile, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      if (!error && !profile) {
+        // First login: save the details entered at registration.
+        const m = user.user_metadata || {};
+        profile = { id: user.id, role: m.role === 'landlord' ? 'landlord' : 'tenant', full_name: m.full_name || user.email, mobile: m.mobile || '', alt_mobile: m.alt_mobile || '', address: m.address || '' };
+        ({ error } = await sb.from('profiles').insert(profile));
+      }
+      if (error) return showToast('Could not load your profile: ' + error.message);
+      state = emptyState();
+      state.currentUser = { id: user.id, role: profile.role, name: profile.full_name, mobile: profile.mobile };
+      await syncFromSupabase();
+    }
+
+    async function logout() {
+      await sb.auth.signOut({ scope: 'local' });
+      state = emptyState();
+      activeTab = 'lease';
+      document.getElementById('auth-form').reset();
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+
+    const TABS = [
+      { id: 'lease', label: 'Rent / Lease Details', icon: 'file-text' },
+      { id: 'due', label: 'Payments Due', icon: 'alert-circle' },
+      { id: 'made', label: 'Payments Made', icon: 'check-circle-2' },
+      { id: 'electricity', label: 'Electricity Units', icon: 'zap' },
+      { id: 'maintenance', label: 'Maintenance Due', icon: 'wrench' },
+      { id: 'misc', label: 'Miscellaneous', icon: 'receipt' },
+      { id: 'pay', label: 'Pay Landlord (UPI / Bank)', icon: 'qr-code' }
+    ];
+
+    function calcSummary() {
+      const authPaid = state.payments.filter(p => p.status === 'authorized').reduce((s, p) => s + Number(p.amount), 0);
+      const pendingApprovals =
+        state.payments.filter(p => p.status === 'pending').length +
+        state.misc.filter(m => m.status === 'pending').length;
+      const maintDue = state.maintenance.filter(m => m.status === 'due').reduce((s, m) => s + Number(m.amount), 0);
+      const elecDue = state.electricity.filter(e => e.status !== 'paid').reduce((s, e) => s + Number(e.amount), 0);
+      const totalDue = Number(state.lease.monthlyRent) + maintDue + elecDue;
+      return { authPaid, pendingApprovals, maintDue, elecDue, totalDue };
+    }
+
+    function renderApp() {
+      if (!state.currentUser) return;
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+
+      const isLandlord = state.currentUser.role === 'landlord';
+      document.getElementById('user-name').textContent = state.currentUser.name;
+      document.getElementById('user-mobile').textContent = state.currentUser.mobile;
+      document.getElementById('role-badge').textContent = state.currentUser.role;
+      document.getElementById('role-badge').className = isLandlord
+        ? 'ml-2 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700'
+        : 'ml-2 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+
+      const sum = calcSummary();
+      document.getElementById('kpi-strip').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs font-medium text-slate-500">Current Due Total</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1">${formatINR(sum.totalDue)}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs font-medium text-slate-500">Authorized Payments</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">${formatINR(sum.authPaid)}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs font-medium text-slate-500">Pending Approvals</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">${sum.pendingApprovals}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs font-medium text-slate-500">Electricity Rate</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">${formatINR(state.lease.electricityRate)}<span class="text-xs font-medium text-slate-400"> / unit</span></div>
+        </div>
+      `;
+
+      document.getElementById('nav-tabs').innerHTML = TABS.map(t => `
+        <button onclick="activeTab='${t.id}'; renderApp()" class="whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition ${activeTab === t.id ? 'tab-active shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">
+          <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
+        </button>
+      `).join('');
+
+      renderTabContent(isLandlord, sum);
+      lucide.createIcons();
+    }
+
+    function openImgModal(src, title) {
+      document.getElementById('img-modal-src').src = src;
+      document.getElementById('img-modal-title').textContent = title || 'Preview';
+      document.getElementById('img-modal').classList.remove('hidden');
+    }
+
+    function closeImgModal() {
+      document.getElementById('img-modal').classList.add('hidden');
+    }
+
+    function renderTabContent(isLandlord, sum) {
+      const c = document.getElementById('tab-content');
+
+      if (activeTab === 'lease') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-4">Rent / Lease Details</h2>
+            ${isLandlord ? `
+              <form onsubmit="updateLease(event)" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div><label class="text-xs font-semibold text-slate-600">Property / Flat</label><input name="property" value="${state.lease.property}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div><label class="text-xs font-semibold text-slate-600">Monthly Rent (₹)</label><input name="monthlyRent" type="number" value="${state.lease.monthlyRent}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div><label class="text-xs font-semibold text-slate-600">Security Deposit Paid (₹)</label><input name="depositPaid" type="number" value="${state.lease.depositPaid}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div><label class="text-xs font-semibold text-slate-600">Rent Start Date</label><input name="startDate" type="date" value="${state.lease.startDate}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div><label class="text-xs font-semibold text-slate-600">Monthly Due Day (1–28)</label><input name="dueDay" type="number" min="1" max="28" value="${state.lease.dueDay}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div><label class="text-xs font-semibold text-slate-600">Electricity Rate (₹ / unit)</label><input name="electricityRate" type="number" value="${state.lease.electricityRate}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm" required /></div>
+                <div class="sm:col-span-2 lg:col-span-3"><button class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Save Lease Details</button></div>
+              </form>
+            ` : `
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Property</div><div class="font-bold mt-1">${state.lease.property}</div></div>
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Monthly Rent</div><div class="font-bold mt-1">${formatINR(state.lease.monthlyRent)}</div></div>
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Deposit Paid</div><div class="font-bold mt-1">${formatINR(state.lease.depositPaid)}</div></div>
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Rent Start Date</div><div class="font-bold mt-1">${state.lease.startDate}</div></div>
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Due Date</div><div class="font-bold mt-1">${state.lease.dueDay}th of every month</div></div>
+                <div class="p-4 bg-slate-50 rounded-xl"><div class="text-xs text-slate-500">Electricity Rate</div><div class="font-bold mt-1">${formatINR(state.lease.electricityRate)} / unit</div></div>
+              </div>
+            `}
+          </div>`;
+      }
+
+      if (activeTab === 'due') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-4">Payments Due Breakdown</h2>
+            <div class="space-y-3">
+              <div class="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div><div class="font-semibold text-sm">Monthly Rent</div><div class="text-xs text-slate-500">Due every ${state.lease.dueDay}th</div></div>
+                <div class="font-bold text-slate-900">${formatINR(state.lease.monthlyRent)}</div>
+              </div>
+              <div class="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div><div class="font-semibold text-sm">Unpaid Electricity Bills</div><div class="text-xs text-slate-500">Based on submitted meter units</div></div>
+                <div class="font-bold text-slate-900">${formatINR(sum.elecDue)}</div>
+              </div>
+              <div class="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div><div class="font-semibold text-sm">Maintenance Due</div><div class="text-xs text-slate-500">Added by Landlord</div></div>
+                <div class="font-bold text-slate-900">${formatINR(sum.maintDue)}</div>
+              </div>
+              <div class="flex justify-between items-center p-4 bg-rose-50 border border-rose-200 rounded-xl">
+                <div class="font-bold text-rose-800">Total Outstanding Due</div>
+                <div class="text-xl font-extrabold text-rose-700">${formatINR(sum.totalDue)}</div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (activeTab === 'made') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-4">${isLandlord ? 'Record Cash / Authorize Tenant Payment' : 'Upload Payment Screenshot'}</h2>
+            <form onsubmit="addPayment(event)" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              <select name="category" class="px-3 py-2 border rounded-xl text-sm">
+                <option>Rent</option><option>Electricity</option><option>Maintenance</option><option>Miscellaneous</option>
+              </select>
+              <select name="mode" class="px-3 py-2 border rounded-xl text-sm">
+                ${isLandlord ? '<option>Cash</option><option>UPI</option><option>Bank Transfer</option>' : '<option>UPI</option><option>Bank Transfer</option>'}
+              </select>
+              <input name="amount" type="number" required placeholder="Amount (₹)" class="px-3 py-2 border rounded-xl text-sm" />
+              <input name="date" type="date" required value="${new Date().toISOString().slice(0,10)}" class="px-3 py-2 border rounded-xl text-sm" />
+              <input name="notes" placeholder="Notes / Ref No." class="sm:col-span-2 px-3 py-2 border rounded-xl text-sm" />
+              <input id="pay-shot" type="file" accept="image/*" class="px-3 py-1.5 border rounded-xl text-xs bg-slate-50" />
+              <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">${isLandlord ? 'Save & Authorize' : 'Submit for Approval'}</button>
+            </form>
+            ${!isLandlord ? `<p class="text-xs text-slate-500 -mt-4 mb-4">Cash payments can only be entered by the Landlord. Tenant entries require Landlord authorization.</p>` : ''}
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-xs uppercase text-slate-500 bg-slate-50">
+                  <tr><th class="p-3">Date</th><th class="p-3">Category</th><th class="p-3">Mode</th><th class="p-3">Amount</th><th class="p-3">Proof</th><th class="p-3">Status</th><th class="p-3">Action</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.payments.map(p => `
+                    <tr>
+                      <td class="p-3">${p.date}</td>
+                      <td class="p-3 font-medium">${p.category}<div class="text-xs text-slate-400">${p.notes || ''}</div></td>
+                      <td class="p-3">${p.mode}</td>
+                      <td class="p-3 font-bold">${formatINR(p.amount)}</td>
+                      <td class="p-3">${p.screenshot ? `<button onclick="openImgModal('${p.screenshot}','Payment Proof - ${p.id}')" class="text-indigo-600 text-xs font-semibold underline">View</button>` : '<span class="text-xs text-slate-400">—</span>'}</td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${p.status === 'authorized' ? 'bg-emerald-100 text-emerald-700' : p.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${p.status}</span></td>
+                      <td class="p-3">${isLandlord && p.status === 'pending' ? `
+                        <div class="flex gap-1">
+                          <button onclick="setPaymentStatus('${p.id}','authorized')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Authorize</button>
+                          <button onclick="setPaymentStatus('${p.id}','rejected')" class="px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold">Reject</button>
+                        </div>` : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      if (activeTab === 'electricity') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-1">Electricity Units Consumed</h2>
+            <p class="text-xs text-slate-500 mb-4">Current Rate: <b>${formatINR(state.lease.electricityRate)} per unit</b> (set by Landlord in Lease Details)</p>
+            <form onsubmit="addElectricity(event)" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              <input name="month" type="month" required value="2027-01" class="px-3 py-2 border rounded-xl text-sm" />
+              <input name="units" type="number" required min="1" placeholder="Units Consumed" class="px-3 py-2 border rounded-xl text-sm" />
+              <input id="meter-photo" type="file" accept="image/*" class="px-3 py-1.5 border rounded-xl text-xs bg-slate-50" />
+              <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Log Reading</button>
+            </form>
+            <div class="space-y-2">
+              ${state.electricity.map(e => `
+                <div class="flex flex-wrap justify-between items-center gap-3 p-4 bg-slate-50 rounded-xl text-sm">
+                  <div>
+                    <div class="font-bold">${e.month} — ${e.units} Units</div>
+                    <div class="text-xs text-slate-500">Rate: ${formatINR(e.rate)} / unit · Bill: <b>${formatINR(e.amount)}</b></div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    ${e.photo ? `<button onclick="openImgModal('${e.photo}','Meter Photo')" class="text-xs text-indigo-600 font-semibold underline">Meter Photo</button>` : ''}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${e.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${e.status}</span>
+                    ${isLandlord && e.status !== 'paid' ? `<button onclick="markElecPaid('${e.id}')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Mark Paid</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (activeTab === 'maintenance') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-4">Maintenance Due</h2>
+            ${isLandlord ? `
+              <form onsubmit="addMaintenance(event)" class="grid sm:grid-cols-4 gap-3 mb-6">
+                <input name="title" required placeholder="Maintenance Description" class="sm:col-span-2 px-3 py-2 border rounded-xl text-sm" />
+                <input name="amount" type="number" required placeholder="Amount (₹)" class="px-3 py-2 border rounded-xl text-sm" />
+                <input name="dueDate" type="date" required class="px-3 py-2 border rounded-xl text-sm" />
+                <button class="sm:col-span-4 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold">Add Maintenance Charge</button>
+              </form>` : ''}
+            <div class="space-y-2">
+              ${state.maintenance.map(m => `
+                <div class="flex flex-wrap justify-between items-center p-4 bg-slate-50 rounded-xl text-sm">
+                  <div>
+                    <div class="font-bold">${m.title}</div>
+                    <div class="text-xs text-slate-500">Due Date: ${m.dueDate}</div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="font-bold">${formatINR(m.amount)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${m.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.status}</span>
+                    ${isLandlord && m.status === 'due' ? `<button onclick="markMaintPaid('${m.id}')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Mark Paid</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (activeTab === 'misc') {
+        c.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+            <h2 class="text-lg font-bold mb-4">Miscellaneous Payments</h2>
+            <form onsubmit="addMisc(event)" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              <input name="title" required placeholder="Item / Expense Title" class="px-3 py-2 border rounded-xl text-sm" />
+              <input name="amount" type="number" required placeholder="Amount (₹)" class="px-3 py-2 border rounded-xl text-sm" />
+              <input id="misc-shot" type="file" accept="image/*" class="px-3 py-1.5 border rounded-xl text-xs bg-slate-50" />
+              <button class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold">Submit Entry</button>
+            </form>
+            <div class="space-y-2">
+              ${state.misc.map(m => `
+                <div class="flex flex-wrap justify-between items-center gap-3 p-4 bg-slate-50 rounded-xl text-sm">
+                  <div>
+                    <div class="font-bold">${m.title}</div>
+                    <div class="text-xs text-slate-500">${m.date} · Submitted by ${m.submittedBy}</div>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="font-bold">${formatINR(m.amount)}</span>
+                    ${m.screenshot ? `<button onclick="openImgModal('${m.screenshot}','Receipt')" class="text-xs text-indigo-600 font-semibold underline">Receipt</button>` : ''}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${m.status === 'received' ? 'bg-emerald-100 text-emerald-700' : m.status === 'not_received' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${m.status.replace('_',' ')}</span>
+                    ${isLandlord && m.status === 'pending' ? `
+                      <button onclick="setMiscStatus('${m.id}','received')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Received</button>
+                      <button onclick="setMiscStatus('${m.id}','not_received')" class="px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold">Not Received</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (activeTab === 'pay') {
+        const b = state.bankDetails;
+        const upiLink = b.upiLink || '#';
+        c.innerHTML = `
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+              <h2 class="text-lg font-bold mb-4">Pay Landlord Directly</h2>
+              <div class="flex flex-col items-center p-5 bg-slate-50 rounded-2xl border border-slate-200 mb-4">
+                ${b.qrImage ? `<img src="${b.qrImage}" class="w-48 h-48 object-contain rounded-xl bg-white p-2 border" />` : `<div class="w-48 h-48 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400 text-center p-4">No QR uploaded yet</div>`}
+                <div class="mt-3 text-sm font-bold">${b.upiId}</div>
+                <a href="${upiLink}" class="mt-3 w-full text-center py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Pay via UPI App</a>
+              </div>
+              <div class="space-y-1.5 text-sm">
+                <div><span class="text-slate-500">Account Name:</span> <b>${b.accountName}</b></div>
+                <div><span class="text-slate-500">Bank:</span> <b>${b.bankName}</b></div>
+                <div><span class="text-slate-500">A/C Number:</span> <b>${b.accountNumber}</b></div>
+                <div><span class="text-slate-500">IFSC:</span> <b>${b.ifsc}</b></div>
+              </div>
+              <p class="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                After payment, inform the Landlord and upload the screenshot under the <b>Payments Made</b> tab for authorization.
+              </p>
+            </div>
+            ${isLandlord ? `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+                <h2 class="text-lg font-bold mb-4">Update QR, UPI & Bank Details</h2>
+                <form onsubmit="updateBankDetails(event)" class="space-y-3">
+                  <input name="upiId" value="${b.upiId}" required placeholder="UPI ID" class="w-full px-3 py-2 border rounded-xl text-sm" />
+                  <input name="accountName" value="${b.accountName}" required placeholder="Account Holder Name" class="w-full px-3 py-2 border rounded-xl text-sm" />
+                  <input name="bankName" value="${b.bankName}" required placeholder="Bank Name" class="w-full px-3 py-2 border rounded-xl text-sm" />
+                  <input name="accountNumber" value="${b.accountNumber}" required placeholder="Account Number" class="w-full px-3 py-2 border rounded-xl text-sm" />
+                  <input name="ifsc" value="${b.ifsc}" required placeholder="IFSC Code" class="w-full px-3 py-2 border rounded-xl text-sm" />
+                  <div>
+                    <label class="text-xs font-semibold text-slate-600 block mb-1">Upload QR Code Image</label>
+                    <input id="qr-upload" type="file" accept="image/*" class="w-full px-3 py-2 border rounded-xl text-xs bg-slate-50" />
+                  </div>
+                  <button class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Save Payment Details</button>
+                </form>
+              </div>
+            ` : ''}
+          </div>`;
+      }
+    }
+
+    function updateLease(e) {
+      return submitForm(e, f => {
+        const row = {
+          property: f.get('property'),
+          monthly_rent: Number(f.get('monthlyRent')),
+          deposit_paid: Number(f.get('depositPaid')),
+          start_date: f.get('startDate'),
+          due_day: Number(f.get('dueDay')),
+          electricity_rate: Number(f.get('electricityRate'))
+        };
+        return save(state.lease.id ? updateRow('leases', state.lease.id, row) : sb.from('leases').insert(row), 'Lease details updated');
+      });
+    }
+
+    function addPayment(e) {
+      return submitForm(e, async f => {
+        const isLandlord = state.currentUser.role === 'landlord';
+        const url = await uploadFile(document.getElementById('pay-shot').files[0], 'proofs');
+        if (url === null) return;
+        await save(sb.from('payments').insert({
+          payment_date: f.get('date'),
+          category: f.get('category'),
+          mode: f.get('mode'),
+          amount: Number(f.get('amount')),
+          notes: f.get('notes'),
+          submitted_by: state.currentUser.role,
+          status: isLandlord ? 'authorized' : 'pending',
+          screenshot_url: url
+        }), isLandlord ? 'Payment saved & authorized' : 'Submitted for Landlord approval');
+      });
+    }
+
+    function setPaymentStatus(id, status) {
+      return save(updateRow('payments', id, { status }), `Payment marked ${status}`);
+    }
+
+    function addElectricity(e) {
+      return submitForm(e, async f => {
+        const units = Number(f.get('units'));
+        const rate = Number(state.lease.electricityRate);
+        const url = await uploadFile(document.getElementById('meter-photo').files[0], 'meters');
+        if (url === null) return;
+        await save(sb.from('electricity_readings').insert({
+          billing_month: f.get('month'), units, rate, amount: units * rate, status: 'due', photo_url: url
+        }), 'Electricity reading added');
+      });
+    }
+
+    function markElecPaid(id) {
+      return save(updateRow('electricity_readings', id, { status: 'paid' }), 'Marked as paid');
+    }
+
+    function addMaintenance(e) {
+      return submitForm(e, f => save(sb.from('maintenance_items').insert({
+        title: f.get('title'), amount: Number(f.get('amount')), due_date: f.get('dueDate'), status: 'due'
+      }), 'Maintenance charge added'));
+    }
+
+    function markMaintPaid(id) {
+      return save(updateRow('maintenance_items', id, { status: 'paid' }), 'Maintenance marked paid');
+    }
+
+    function addMisc(e) {
+      return submitForm(e, async f => {
+        const url = await uploadFile(document.getElementById('misc-shot').files[0], 'receipts');
+        if (url === null) return;
+        await save(sb.from('misc_payments').insert({
+          entry_date: new Date().toISOString().slice(0, 10),
+          title: f.get('title'),
+          amount: Number(f.get('amount')),
+          submitted_by: state.currentUser.role,
+          status: state.currentUser.role === 'landlord' ? 'received' : 'pending',
+          screenshot_url: url
+        }), 'Miscellaneous entry added');
+      });
+    }
+
+    function setMiscStatus(id, status) {
+      return save(updateRow('misc_payments', id, { status }), `Entry marked ${status.replace('_', ' ')}`);
+    }
+
+    function updateBankDetails(e) {
+      return submitForm(e, async f => {
+        const url = await uploadFile(document.getElementById('qr-upload').files[0], 'qr');
+        if (url === null) return;
+        const row = {
+          upi_id: f.get('upiId'),
+          account_name: f.get('accountName'),
+          bank_name: f.get('bankName'),
+          account_number: f.get('accountNumber'),
+          ifsc: f.get('ifsc')
+        };
+        if (url) row.qr_image_url = url;
+        const id = state.bankDetails.id;
+        await save(id ? updateRow('bank_details', id, row) : sb.from('bank_details').insert(row), 'Payment details updated');
+      });
+    }
+
+    // Boot
+    lucide.createIcons();
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session) return enterApp(data.session.user);
+    }).catch(err => showToast('Could not restore your session: ' + err.message));
+  </script>
+</body>
+</html>
