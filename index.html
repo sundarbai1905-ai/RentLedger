@@ -42,11 +42,19 @@
 
       <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number *</label>
-          <input id="auth-mobile" type="tel" required maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Email *</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password *</label>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
         </div>
 
         <div id="register-fields" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number *</label>
+            <input id="auth-mobile" type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm" />
+          </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">I am registering as *</label>
             <div class="grid grid-cols-2 gap-2">
@@ -75,21 +83,10 @@
         </div>
 
         <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
-          Login with Mobile
+          Login
         </button>
       </form>
 
-      <div class="mt-6 pt-5 border-t border-slate-100">
-        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center mb-3">Quick Demo Access</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="demoLogin('landlord')" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5">
-            <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-600"></i> Landlord Demo
-          </button>
-          <button onclick="demoLogin('tenant')" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5">
-            <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-600"></i> Tenant Demo
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -108,9 +105,6 @@
           </div>
         </div>
         <div class="flex items-center gap-2 sm:gap-3">
-          <button onclick="switchDemoRole()" class="hidden sm:flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
-            <i data-lucide="repeat" class="w-3.5 h-3.5"></i> Switch Role
-          </button>
           <div class="text-right hidden md:block">
             <div id="user-name" class="text-xs font-bold text-slate-900"></div>
             <div id="user-mobile" class="text-[11px] text-slate-500"></div>
@@ -152,125 +146,85 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_48osl91ltLK-L-uD5uJlXg_MUKkAmqF';
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const STORAGE_KEY = 'rentledger_state_v1';
+    const BUCKET = 'rentledger-uploads';
 
-    const DEFAULT_STATE = {
-      currentUser: null,
-      users: [
-        {
-          role: 'landlord',
-          name: 'Rajesh Sharma',
-          mobile: '9876543210',
-          altMobile: '9876543211',
-          address: '14, Vijay Nagar, Indore, MP'
-        },
-        {
-          role: 'tenant',
-          name: 'Amit Verma',
-          mobile: '9123456789',
-          altMobile: '9123456780',
-          address: 'Flat 202, Sharma Residency, Indore, MP'
-        }
-      ],
-      lease: {
-        property: 'Flat 202, Sharma Residency',
-        monthlyRent: 15000,
-        depositPaid: 30000,
-        startDate: '2026-06-01',
-        dueDay: 5,
-        electricityRate: 9
-      },
-      payments: [
-        {
-          id: 'PAY-101',
-          date: '2026-12-04',
-          category: 'Rent',
-          mode: 'UPI',
-          amount: 15000,
-          notes: 'December rent via PhonePe',
-          submittedBy: 'tenant',
-          status: 'authorized',
-          screenshot: ''
-        },
-        {
-          id: 'PAY-102',
-          date: '2026-12-12',
-          category: 'Electricity',
-          mode: 'Cash',
-          amount: 1350,
-          notes: 'Cash handed to landlord',
-          submittedBy: 'landlord',
-          status: 'authorized',
-          screenshot: ''
-        },
-        {
-          id: 'PAY-103',
-          date: '2027-01-01',
-          category: 'Rent',
-          mode: 'UPI',
-          amount: 15000,
-          notes: 'January rent transferred',
-          submittedBy: 'tenant',
-          status: 'pending',
-          screenshot: ''
-        }
-      ],
-      electricity: [
-        {
-          id: 'ELEC-1',
-          month: '2026-12',
-          units: 150,
-          rate: 9,
-          amount: 1350,
-          status: 'paid',
-          photo: ''
-        }
-      ],
-      maintenance: [
-        {
-          id: 'MNT-1',
-          title: 'Monthly Society Maintenance',
-          amount: 1200,
-          dueDate: '2027-01-10',
-          status: 'due'
-        }
-      ],
-      misc: [
-        {
-          id: 'MISC-1',
-          date: '2026-12-20',
-          title: 'Kitchen Tap Repair',
-          amount: 450,
-          submittedBy: 'tenant',
-          status: 'pending',
-          screenshot: ''
-        }
-      ],
-      bankDetails: {
-        upiId: 'rajeshsharma@okaxis',
-        bankName: 'HDFC Bank',
-        accountName: 'Rajesh Sharma',
-        accountNumber: '50100456789123',
-        ifsc: 'HDFC0001234',
-        qrImage: ''
-      }
-    };
+    function emptyState() {
+      return {
+        currentUser: null,
+        lease: { property: '', monthlyRent: 0, depositPaid: 0, startDate: '', dueDay: 5, electricityRate: 0 },
+        payments: [], electricity: [], maintenance: [], misc: [],
+        bankDetails: { upiId: '', bankName: '', accountName: '', accountNumber: '', ifsc: '', qrImage: '' }
+      };
+    }
 
-    let state = loadState();
+    let state = emptyState();
     let activeTab = 'lease';
     let authMode = 'login';
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : structuredClone(DEFAULT_STATE);
-      } catch {
-        return structuredClone(DEFAULT_STATE);
-      }
+    // Records come from other users, so make them safe to place in the page's HTML.
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+    const safeUrl = u => /^https:\/\//.test(u || '') ? esc(u.replace(/'/g, '%27').replace(/\\/g, '%5C')) : '';
+
+    // Database columns -> fields used by the screens
+    const fromDb = {
+      lease: r => ({ id: r.id, property: esc(r.property), monthlyRent: Number(r.monthly_rent), depositPaid: Number(r.deposit_paid), startDate: esc(r.start_date), dueDay: Number(r.due_day), electricityRate: Number(r.electricity_rate) }),
+      payment: r => ({ id: r.id, date: esc(r.payment_date), category: esc(r.category), mode: esc(r.mode), amount: Number(r.amount), notes: esc(r.notes), submittedBy: esc(r.submitted_by), status: esc(r.status), screenshot: safeUrl(r.screenshot_url) }),
+      electricity: r => ({ id: r.id, month: esc(r.billing_month), units: Number(r.units), rate: Number(r.rate), amount: Number(r.amount), status: esc(r.status), photo: safeUrl(r.photo_url) }),
+      maintenance: r => ({ id: r.id, title: esc(r.title), amount: Number(r.amount), dueDate: esc(r.due_date), status: esc(r.status) }),
+      misc: r => ({ id: r.id, date: esc(r.entry_date), title: esc(r.title), amount: Number(r.amount), submittedBy: esc(r.submitted_by), status: esc(r.status), screenshot: safeUrl(r.screenshot_url) }),
+      bank: r => ({ id: r.id, upiId: esc(r.upi_id), bankName: esc(r.bank_name), accountName: esc(r.account_name), accountNumber: esc(r.account_number), ifsc: esc(r.ifsc), qrImage: safeUrl(r.qr_image_url), upiLink: `upi://pay?pa=${encodeURIComponent(r.upi_id || '')}&pn=${encodeURIComponent(r.account_name || '')}&cu=INR`.replace(/'/g, '%27') })
+    };
+
+    async function syncFromSupabase() {
+      const results = await Promise.all([
+        sb.from('leases').select('*').limit(1).maybeSingle(),
+        sb.from('payments').select('*').order('created_at', { ascending: false }),
+        sb.from('electricity_readings').select('*').order('created_at', { ascending: false }),
+        sb.from('maintenance_items').select('*').order('due_date', { ascending: true }),
+        sb.from('misc_payments').select('*').order('created_at', { ascending: false }),
+        sb.from('bank_details').select('*').limit(1).maybeSingle()
+      ]);
+      const [lease, payments, elec, maint, misc, bank] = results;
+      if (lease.data) state.lease = fromDb.lease(lease.data);
+      if (payments.data) state.payments = payments.data.map(fromDb.payment);
+      if (elec.data) state.electricity = elec.data.map(fromDb.electricity);
+      if (maint.data) state.maintenance = maint.data.map(fromDb.maintenance);
+      if (misc.data) state.misc = misc.data.map(fromDb.misc);
+      if (bank.data) state.bankDetails = fromDb.bank(bank.data);
+      renderApp();
+      const failed = results.find(r => r.error);
+      if (failed) showToast('Could not load some data: ' + failed.error.message);
+      return !failed;
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Returns '' when no file was chosen and null when the upload failed.
+    async function uploadFile(file, folder = 'proofs') {
+      if (!file) return '';
+      const path = `${folder}/${Date.now()}_${file.name.replace(/[^\w.-]/g, '_')}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, file);
+      if (error) { showToast('Upload failed: ' + error.message); return null; }
+      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    // Runs a save, then reloads. Updates use .select(), so an empty result means nothing was changed.
+    async function save(query, message) {
+      const { data, error } = await query;
+      if (error) { showToast('Could not save: ' + error.message); return; }
+      if (Array.isArray(data) && !data.length) { showToast('Not saved: your account cannot change this record.'); return; }
+      if (await syncFromSupabase()) showToast(message);
+    }
+
+    const updateRow = (table, id, values) => sb.from(table).update(values).eq('id', id).select('id');
+
+    // Blocks repeat clicks while a form is being saved.
+    async function submitForm(e, work) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button:not([type="button"])');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try { await work(new FormData(e.target)); }
+      catch (err) { showToast('Something went wrong: ' + err.message); }
+      finally { btn.disabled = false; }
     }
 
     function showToast(msg) {
@@ -288,51 +242,59 @@
       authMode = mode;
       const isReg = mode === 'register';
       document.getElementById('register-fields').classList.toggle('hidden', !isReg);
-      document.getElementById('auth-submit-btn').textContent = isReg ? 'Create Account' : 'Login with Mobile';
+      document.getElementById('auth-submit-btn').textContent = isReg ? 'Create Account' : 'Login';
       document.getElementById('btn-mode-login').className = isReg ? 'py-2 rounded-lg text-slate-500' : 'py-2 rounded-lg bg-white shadow-sm text-slate-900';
       document.getElementById('btn-mode-register').className = isReg ? 'py-2 rounded-lg bg-white shadow-sm text-slate-900' : 'py-2 rounded-lg text-slate-500';
     }
 
     function handleAuth(e) {
-      e.preventDefault();
-      const mobile = document.getElementById('auth-mobile').value.trim();
-      if (authMode === 'login') {
-        const user = state.users.find(u => u.mobile === mobile);
-        if (!user) return showToast('Mobile not found. Please register first.');
-        state.currentUser = user;
-        saveState();
-        renderApp();
-      } else {
-        const name = document.getElementById('auth-name').value.trim();
-        const address = document.getElementById('auth-address').value.trim();
-        const altMobile = document.getElementById('auth-alt-mobile').value.trim();
-        const role = document.querySelector('input[name="role"]:checked').value;
-        if (!name || !address || !altMobile) return showToast('All fields are mandatory.');
-        const newUser = { role, name, mobile, altMobile, address };
-        state.users = state.users.filter(u => u.mobile !== mobile);
-        state.users.push(newUser);
-        state.currentUser = newUser;
-        saveState();
-        showToast('Account registered!');
-        renderApp();
+      return submitForm(e, async () => {
+        const val = id => document.getElementById(id).value.trim();
+        const email = val('auth-email');
+        const password = document.getElementById('auth-password').value;
+        if (authMode === 'login') {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return showToast(error.message);
+          return enterApp(data.user);
+        }
+        const profile = {
+          role: document.querySelector('input[name="role"]:checked').value,
+          full_name: val('auth-name'),
+          mobile: val('auth-mobile'),
+          alt_mobile: val('auth-alt-mobile'),
+          address: val('auth-address')
+        };
+        if (Object.values(profile).some(v => !v)) return showToast('All fields are mandatory.');
+        const { data, error } = await sb.auth.signUp({
+          email, password,
+          options: { data: profile, emailRedirectTo: location.origin }
+        });
+        if (error) return showToast(error.message);
+        if (data.session) return enterApp(data.user);
+        setAuthMode('login');
+        showToast('Check your email to confirm your account, then log in.');
+      });
+    }
+
+    async function enterApp(user) {
+      let { data: profile, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      if (!error && !profile) {
+        // First login: save the details entered at registration.
+        const m = user.user_metadata || {};
+        profile = { id: user.id, role: m.role === 'landlord' ? 'landlord' : 'tenant', full_name: m.full_name || user.email, mobile: m.mobile || '', alt_mobile: m.alt_mobile || '', address: m.address || '' };
+        ({ error } = await sb.from('profiles').insert(profile));
       }
+      if (error) return showToast('Could not load your profile: ' + error.message);
+      state = emptyState();
+      state.currentUser = { id: user.id, role: profile.role, name: profile.full_name, mobile: profile.mobile };
+      await syncFromSupabase();
     }
 
-    function demoLogin(role) {
-      state.currentUser = state.users.find(u => u.role === role) || DEFAULT_STATE.users[0];
-      saveState();
-      renderApp();
-    }
-
-    function switchDemoRole() {
-      const next = state.currentUser?.role === 'landlord' ? 'tenant' : 'landlord';
-      demoLogin(next);
-      showToast(`Switched to ${next} view`);
-    }
-
-    function logout() {
-      state.currentUser = null;
-      saveState();
+    async function logout() {
+      await sb.auth.signOut({ scope: 'local' });
+      state = emptyState();
+      activeTab = 'lease';
+      document.getElementById('auth-form').reset();
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('auth-view').classList.remove('hidden');
     }
@@ -399,14 +361,6 @@
 
       renderTabContent(isLandlord, sum);
       lucide.createIcons();
-    }
-
-    function fileToDataURL(input, cb) {
-      const file = input.files?.[0];
-      if (!file) return cb('');
-      const reader = new FileReader();
-      reader.onload = () => cb(reader.result);
-      reader.readAsDataURL(file);
     }
 
     function openImgModal(src, title) {
@@ -539,7 +493,7 @@
                     <div class="text-xs text-slate-500">Rate: ${formatINR(e.rate)} / unit · Bill: <b>${formatINR(e.amount)}</b></div>
                   </div>
                   <div class="flex items-center gap-3">
-                    ${e.photo ? `<button onclick="openImgModal('${e.photo}','Meter Photo - ${e.month}')" class="text-xs text-indigo-600 font-semibold underline">Meter Photo</button>` : ''}
+                    ${e.photo ? `<button onclick="openImgModal('${e.photo}','Meter Photo')" class="text-xs text-indigo-600 font-semibold underline">Meter Photo</button>` : ''}
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${e.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${e.status}</span>
                     ${isLandlord && e.status !== 'paid' ? `<button onclick="markElecPaid('${e.id}')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Mark Paid</button>` : ''}
                   </div>
@@ -597,7 +551,7 @@
                   </div>
                   <div class="flex items-center gap-3">
                     <span class="font-bold">${formatINR(m.amount)}</span>
-                    ${m.screenshot ? `<button onclick="openImgModal('${m.screenshot}','${m.title}')" class="text-xs text-indigo-600 font-semibold underline">Receipt</button>` : ''}
+                    ${m.screenshot ? `<button onclick="openImgModal('${m.screenshot}','Receipt')" class="text-xs text-indigo-600 font-semibold underline">Receipt</button>` : ''}
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${m.status === 'received' ? 'bg-emerald-100 text-emerald-700' : m.status === 'not_received' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${m.status.replace('_',' ')}</span>
                     ${isLandlord && m.status === 'pending' ? `
                       <button onclick="setMiscStatus('${m.id}','received')" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Received</button>
@@ -612,7 +566,7 @@
 
       if (activeTab === 'pay') {
         const b = state.bankDetails;
-        const upiLink = `upi://pay?pa=${encodeURIComponent(b.upiId)}&pn=${encodeURIComponent(b.accountName)}&cu=INR`;
+        const upiLink = b.upiLink || '#';
         c.innerHTML = `
           <div class="grid md:grid-cols-2 gap-6">
             <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
@@ -654,154 +608,108 @@
     }
 
     function updateLease(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      state.lease = {
-        property: f.get('property'),
-        monthlyRent: Number(f.get('monthlyRent')),
-        depositPaid: Number(f.get('depositPaid')),
-        startDate: f.get('startDate'),
-        dueDay: Number(f.get('dueDay')),
-        electricityRate: Number(f.get('electricityRate'))
-      };
-      saveState();
-      showToast('Lease details updated');
-      renderApp();
+      return submitForm(e, f => {
+        const row = {
+          property: f.get('property'),
+          monthly_rent: Number(f.get('monthlyRent')),
+          deposit_paid: Number(f.get('depositPaid')),
+          start_date: f.get('startDate'),
+          due_day: Number(f.get('dueDay')),
+          electricity_rate: Number(f.get('electricityRate'))
+        };
+        return save(state.lease.id ? updateRow('leases', state.lease.id, row) : sb.from('leases').insert(row), 'Lease details updated');
+      });
     }
 
     function addPayment(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const isLandlord = state.currentUser.role === 'landlord';
-      fileToDataURL(document.getElementById('pay-shot'), (dataUrl) => {
-        state.payments.unshift({
-          id: 'PAY-' + Math.floor(100 + Math.random() * 900),
-          date: f.get('date'),
+      return submitForm(e, async f => {
+        const isLandlord = state.currentUser.role === 'landlord';
+        const url = await uploadFile(document.getElementById('pay-shot').files[0], 'proofs');
+        if (url === null) return;
+        await save(sb.from('payments').insert({
+          payment_date: f.get('date'),
           category: f.get('category'),
           mode: f.get('mode'),
           amount: Number(f.get('amount')),
           notes: f.get('notes'),
-          submittedBy: state.currentUser.role,
+          submitted_by: state.currentUser.role,
           status: isLandlord ? 'authorized' : 'pending',
-          screenshot: dataUrl
-        });
-        saveState();
-        showToast(isLandlord ? 'Payment saved & authorized' : 'Submitted for Landlord approval');
-        renderApp();
+          screenshot_url: url
+        }), isLandlord ? 'Payment saved & authorized' : 'Submitted for Landlord approval');
       });
     }
 
     function setPaymentStatus(id, status) {
-      const p = state.payments.find(x => x.id === id);
-      if (p) p.status = status;
-      saveState();
-      showToast(`Payment marked ${status}`);
-      renderApp();
+      return save(updateRow('payments', id, { status }), `Payment marked ${status}`);
     }
 
     function addElectricity(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const units = Number(f.get('units'));
-      const rate = Number(state.lease.electricityRate);
-      fileToDataURL(document.getElementById('meter-photo'), (photo) => {
-        state.electricity.unshift({
-          id: 'ELEC-' + Date.now(),
-          month: f.get('month'),
-          units,
-          rate,
-          amount: units * rate,
-          status: 'due',
-          photo
-        });
-        saveState();
-        showToast('Electricity reading added');
-        renderApp();
+      return submitForm(e, async f => {
+        const units = Number(f.get('units'));
+        const rate = Number(state.lease.electricityRate);
+        const url = await uploadFile(document.getElementById('meter-photo').files[0], 'meters');
+        if (url === null) return;
+        await save(sb.from('electricity_readings').insert({
+          billing_month: f.get('month'), units, rate, amount: units * rate, status: 'due', photo_url: url
+        }), 'Electricity reading added');
       });
     }
 
     function markElecPaid(id) {
-      const e = state.electricity.find(x => x.id === id);
-      if (e) e.status = 'paid';
-      saveState();
-      showToast('Marked as paid');
-      renderApp();
+      return save(updateRow('electricity_readings', id, { status: 'paid' }), 'Marked as paid');
     }
 
     function addMaintenance(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      state.maintenance.unshift({
-        id: 'MNT-' + Date.now(),
-        title: f.get('title'),
-        amount: Number(f.get('amount')),
-        dueDate: f.get('dueDate'),
-        status: 'due'
-      });
-      saveState();
-      showToast('Maintenance charge added');
-      renderApp();
+      return submitForm(e, f => save(sb.from('maintenance_items').insert({
+        title: f.get('title'), amount: Number(f.get('amount')), due_date: f.get('dueDate'), status: 'due'
+      }), 'Maintenance charge added'));
     }
 
     function markMaintPaid(id) {
-      const m = state.maintenance.find(x => x.id === id);
-      if (m) m.status = 'paid';
-      saveState();
-      showToast('Maintenance marked paid');
-      renderApp();
+      return save(updateRow('maintenance_items', id, { status: 'paid' }), 'Maintenance marked paid');
     }
 
     function addMisc(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      fileToDataURL(document.getElementById('misc-shot'), (shot) => {
-        state.misc.unshift({
-          id: 'MISC-' + Date.now(),
-          date: new Date().toISOString().slice(0,10),
+      return submitForm(e, async f => {
+        const url = await uploadFile(document.getElementById('misc-shot').files[0], 'receipts');
+        if (url === null) return;
+        await save(sb.from('misc_payments').insert({
+          entry_date: new Date().toISOString().slice(0, 10),
           title: f.get('title'),
           amount: Number(f.get('amount')),
-          submittedBy: state.currentUser.role,
+          submitted_by: state.currentUser.role,
           status: state.currentUser.role === 'landlord' ? 'received' : 'pending',
-          screenshot: shot
-        });
-        saveState();
-        showToast('Miscellaneous entry added');
-        renderApp();
+          screenshot_url: url
+        }), 'Miscellaneous entry added');
       });
     }
 
     function setMiscStatus(id, status) {
-      const m = state.misc.find(x => x.id === id);
-      if (m) m.status = status;
-      saveState();
-      showToast(`Entry marked ${status.replace('_',' ')}`);
-      renderApp();
+      return save(updateRow('misc_payments', id, { status }), `Entry marked ${status.replace('_', ' ')}`);
     }
 
     function updateBankDetails(e) {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const qrInput = document.getElementById('qr-upload');
-      const save = (qrImage) => {
-        state.bankDetails = {
-          upiId: f.get('upiId'),
-          accountName: f.get('accountName'),
-          bankName: f.get('bankName'),
-          accountNumber: f.get('accountNumber'),
-          ifsc: f.get('ifsc'),
-          qrImage: qrImage || state.bankDetails.qrImage
+      return submitForm(e, async f => {
+        const url = await uploadFile(document.getElementById('qr-upload').files[0], 'qr');
+        if (url === null) return;
+        const row = {
+          upi_id: f.get('upiId'),
+          account_name: f.get('accountName'),
+          bank_name: f.get('bankName'),
+          account_number: f.get('accountNumber'),
+          ifsc: f.get('ifsc')
         };
-        saveState();
-        showToast('Payment details updated');
-        renderApp();
-      };
-      if (qrInput.files?.length) fileToDataURL(qrInput, save);
-      else save(null);
+        if (url) row.qr_image_url = url;
+        const id = state.bankDetails.id;
+        await save(id ? updateRow('bank_details', id, row) : sb.from('bank_details').insert(row), 'Payment details updated');
+      });
     }
 
     // Boot
     lucide.createIcons();
-    if (state.currentUser) renderApp();
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session) return enterApp(data.session.user);
+    }).catch(err => showToast('Could not restore your session: ' + err.message));
   </script>
 </body>
 </html>
